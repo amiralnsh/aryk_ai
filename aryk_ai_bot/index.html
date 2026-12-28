@@ -1,0 +1,423 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ARYK.AI Monitoring Platform</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+      defer
+    ></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+
+    <link rel="stylesheet" href="style.css" />
+
+    <script>
+      window.ARYK_API_BASE = "";
+      window.PUBLIC_MEDIA_PREFIX = "/media";
+      window.ARYK_REFRESH_MS = 15000;
+      window.ARYK_TIMEZONE = "Asia/Almaty";
+    </script>
+  </head>
+  <body>
+    <div class="app-backdrop"></div>
+
+    <div class="app-shell">
+      <header class="topbar panel">
+        <div>
+          <div class="eyebrow">Urban Irrigation Intelligence</div>
+          <h1>ARYK.AI Monitoring Platform</h1>
+          <p class="topbar__lead">
+            Платформа мониторинга состояния арычных систем: карта, обращения, AI-отчёты и предиктивный риск.
+          </p>
+        </div>
+        <div class="topbar__meta">
+          <div class="live-badge">
+            <span class="live-badge__dot"></span>
+            <span>Live platform</span>
+          </div>
+          <div id="lastSync" class="subtle-text">Ожидание данных</div>
+        </div>
+      </header>
+
+      <section class="summary-grid">
+        <article class="metric-card panel">
+          <span class="metric-card__label">Инциденты</span>
+          <strong id="metricIncidents">0</strong>
+          <small id="metricOpen">0 новых</small>
+        </article>
+        <article class="metric-card panel">
+          <span class="metric-card__label">Обращения</span>
+          <strong id="metricReports">0</strong>
+          <small id="metricAiProcessed">0 с AI-разбором</small>
+        </article>
+        <article class="metric-card panel">
+          <span class="metric-card__label">Срочные AI-сигналы</span>
+          <strong id="metricUrgent">0</strong>
+          <small>high / critical</small>
+        </article>
+        <article class="metric-card panel">
+          <span class="metric-card__label">Бригады</span>
+          <strong id="metricCrews">0</strong>
+          <small>доступно для маршрутов</small>
+        </article>
+        <article class="metric-card panel metric-card--accent">
+          <span class="metric-card__label">Топ-риск</span>
+          <strong id="metricPrediction">Нет данных</strong>
+          <small id="metricPredictionDate">ожидается прогноз</small>
+        </article>
+      </section>
+
+      <nav class="section-nav panel">
+        <button class="nav-tab is-active" data-section="mapSection">Карта</button>
+        <button class="nav-tab" data-section="incidentsSection">Обращения</button>
+        <button class="nav-tab" data-section="reportsSection">Отчёты</button>
+        <button class="nav-tab" data-section="predictiveSection">Предиктивность</button>
+        <button class="nav-tab" data-section="assistantSection">ИИ-ассистент</button>
+      </nav>
+
+      <main class="section-stack">
+        <section id="mapSection" class="platform-section is-active">
+          <div class="two-column-layout">
+            <aside class="control-column">
+              <article class="panel control-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Оперативная карта</h2>
+                    <p>Фильтрация инцидентов и управление маршрутами коммунальных бригад.</p>
+                  </div>
+                </div>
+
+                <div class="field-grid">
+                  <label>
+                    <span>Статус на карте</span>
+                    <select id="mapStatusFilter">
+                      <option value="all">Все</option>
+                      <option value="open">Новые</option>
+                      <option value="in_progress">В работе</option>
+                      <option value="resolved">Решённые</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>Дата обновления</span>
+                    <input id="mapDateFilter" type="date" />
+                  </label>
+                  <label>
+                    <span>Тип фиксации</span>
+                    <select id="mapSourceFilter">
+                      <option value="all">Все</option>
+                      <option value="manual">Ручная</option>
+                      <option value="automatic">Автоматическая</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="field-block">
+                  <span>Поиск по карте</span>
+                  <input id="mapSearchInput" type="text" placeholder="Инцидент, AI-сводка, текст обращения" />
+                </label>
+
+                <div class="button-row">
+                  <button class="btn btn-primary" id="fitIncidentsBtn">Показать все точки</button>
+                  <button class="btn btn-secondary" id="refreshMapBtn">Обновить данные</button>
+                </div>
+              </article>
+
+              <article class="panel control-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Маршрутизация</h2>
+                    <p>Пересчёт оптимального объезда активных проблемных участков.</p>
+                  </div>
+                </div>
+
+                <div class="field-grid">
+                  <label>
+                    <span>Горизонт, часов</span>
+                    <input id="planHours" type="number" min="1" max="87600" value="24" />
+                  </label>
+                  <label>
+                    <span>Сервис, минут</span>
+                    <input id="planServiceMin" type="number" min="1" max="240" value="10" />
+                  </label>
+                </div>
+
+                <div class="button-row">
+                  <button class="btn btn-primary" id="planRoutesBtn">Построить маршруты</button>
+                </div>
+
+                <div id="planResult" class="inline-status">Маршруты ещё не рассчитаны.</div>
+              </article>
+
+              <article class="panel control-panel">
+                <div class="panel-heading">
+                  <div>
+                    <h2>Бригады</h2>
+                    <p>Выберите бригаду, чтобы увидеть последний маршрут на карте.</p>
+                  </div>
+                </div>
+
+                <div id="crewButtons" class="pill-row empty-state-inline">Список бригад пуст.</div>
+                <div id="routeSummary" class="route-summary empty-state-inline">Маршрут пока не выбран.</div>
+              </article>
+            </aside>
+
+            <div class="map-column">
+              <article class="panel map-panel">
+                <div class="panel-heading panel-heading--map">
+                  <div>
+                    <h2>Интерактивная карта</h2>
+                    <p>Активные обращения, статусы участков и текущие маршруты.</p>
+                  </div>
+                  <div class="legend-row">
+                    <span class="legend-item"><i class="dot dot--open"></i>Новые</span>
+                    <span class="legend-item"><i class="dot dot--progress"></i>В работе</span>
+                    <span class="legend-item"><i class="dot dot--resolved"></i>Решённые</span>
+                  </div>
+                </div>
+                <div id="map"></div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section id="incidentsSection" class="platform-section">
+          <article class="panel section-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>Список обращений</h2>
+                <p>Фильтрация всех поступивших репортов с AI-анализом по каждому обращению.</p>
+              </div>
+              <button class="btn btn-secondary" id="refreshReportsBtn">Обновить список</button>
+            </div>
+
+            <div class="filter-grid filter-grid--reports">
+              <label>
+                <span>Статус инцидента</span>
+                <select id="reportStatusFilter">
+                  <option value="open,in_progress,resolved">Все</option>
+                  <option value="open">Новые</option>
+                  <option value="in_progress">В работе</option>
+                  <option value="resolved">Решённые</option>
+                </select>
+              </label>
+              <label>
+                <span>AI-приоритет</span>
+                <select id="reportPriorityFilter">
+                  <option value="all">Все</option>
+                  <option value="critical">Critical</option>
+                  <option value="high">High</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </label>
+              <label>
+                <span>Тип фиксации</span>
+                <select id="reportSourceFilter">
+                  <option value="all">Все</option>
+                  <option value="manual">Ручная</option>
+                  <option value="automatic">Автоматическая</option>
+                </select>
+              </label>
+              <label>
+                <span>AI-категория</span>
+                <select id="reportCategoryFilter">
+                  <option value="all">Все</option>
+                  <option value="blockage">Blockage</option>
+                  <option value="overflow">Overflow</option>
+                  <option value="infrastructure">Infrastructure</option>
+                  <option value="garbage">Garbage</option>
+                  <option value="other">Other</option>
+                </select>
+              </label>
+              <label>
+                <span>С</span>
+                <input id="reportFrom" type="date" />
+              </label>
+              <label>
+                <span>По</span>
+                <input id="reportTo" type="date" />
+              </label>
+              <label>
+                <span>Поиск</span>
+                <input id="reportSearch" type="text" placeholder="Текст, AI-сводка, категория" />
+              </label>
+            </div>
+
+            <div id="reportsList" class="card-list"></div>
+          </article>
+        </section>
+
+        <section id="reportsSection" class="platform-section">
+          <div class="two-column-layout two-column-layout--reports">
+            <article class="panel section-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>AI-отчёты</h2>
+                  <p>Сформируйте аналитический отчёт по обращениям за выбранный период, просмотрите его и отправьте на печать или в PDF.</p>
+                </div>
+              </div>
+
+              <div class="field-grid">
+                <label>
+                  <span>Период с</span>
+                  <input id="exportFrom" type="date" />
+                </label>
+                <label>
+                  <span>Период по</span>
+                  <input id="exportTo" type="date" />
+                </label>
+              </div>
+
+              <div class="button-row">
+                <button class="btn btn-primary" id="generateReportBtn">Сформировать AI-отчёт</button>
+              </div>
+
+              <div id="reportGenerationStatus" class="inline-status">Выберите период и сформируйте отчёт.</div>
+            </article>
+
+            <article class="panel section-panel">
+              <div class="panel-heading">
+                <div>
+                  <h2>История выгрузок</h2>
+                  <p>Последние автоматически сгенерированные отчёты платформы.</p>
+                </div>
+              </div>
+
+              <div id="exportsList" class="card-list card-list--compact"></div>
+            </article>
+          </div>
+        </section>
+
+        <section id="predictiveSection" class="platform-section">
+          <article class="panel section-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>Предиктивный мониторинг по дням</h2>
+                <p>Прогноз риска по погоде и истории обращений на ближайшие дни с картой проблемных участков.</p>
+              </div>
+              <div class="button-row button-row--tight">
+                <label class="compact-select">
+                  <span>Горизонт</span>
+                  <select id="forecastDays">
+                    <option value="7">7 дней</option>
+                    <option value="10" selected>10 дней</option>
+                    <option value="14">14 дней</option>
+                  </select>
+                </label>
+                <button class="btn btn-primary" id="rebuildPredictionsBtn">Пересчитать прогноз</button>
+              </div>
+            </div>
+
+            <div id="predictionStatus" class="inline-status">Прогноз ещё не рассчитан.</div>
+            <div id="predictionTabs" class="forecast-tab-strip"></div>
+
+            <div class="predictive-layout">
+              <div class="predictive-content panel panel--soft">
+                <div id="predictionDayMeta" class="prediction-day-meta"></div>
+                <h3 id="predictionHeadline">Выберите день</h3>
+                <p id="predictionSummary" class="prediction-summary">После расчёта здесь появится вывод ИИ по выбранному дню.</p>
+                <div id="predictionSections" class="card-list"></div>
+              </div>
+
+              <div class="predictive-map-wrap panel panel--soft">
+                <div class="panel-heading panel-heading--map compact-heading">
+                  <div>
+                    <h2>Карта рисковых участков</h2>
+                    <p>Красным отмечаются участки с прогнозируемыми проблемами на выбранный день.</p>
+                  </div>
+                </div>
+                <div id="predictiveMap"></div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <section id="assistantSection" class="platform-section">
+          <article class="panel section-panel">
+            <div class="panel-heading">
+              <div>
+                <h2>ИИ-ассистент</h2>
+                <p>Чат с Gemini для вопросов по ARYK.AI, обращениям, платформе и общим рабочим задачам.</p>
+              </div>
+            </div>
+
+            <div class="assistant-layout">
+              <div class="assistant-chat-shell panel panel--soft">
+                <div id="assistantStatus" class="inline-status assistant-status">
+                  Ассистент готов к диалогу.
+                </div>
+                <div id="assistantMessages" class="assistant-messages"></div>
+                <div class="assistant-composer">
+                  <textarea
+                    id="assistantInput"
+                    rows="4"
+                    placeholder="Напишите сообщение для Gemini..."
+                  ></textarea>
+                  <div class="button-row assistant-actions">
+                    <button class="btn btn-secondary" type="button" id="assistantClearBtn">Очистить чат</button>
+                    <button class="btn btn-primary" type="button" id="assistantSendBtn">Отправить</button>
+                  </div>
+                </div>
+              </div>
+
+              <aside class="assistant-side panel panel--soft">
+                <h3>Подсказки</h3>
+                <ul class="ai-list">
+                  <li>Спросите, как интерпретировать AI-анализ обращений.</li>
+                  <li>Попросите кратко объяснить сводку или прогноз риска.</li>
+                  <li>Используйте чат для рабочих заметок и уточнений по платформе.</li>
+                </ul>
+              </aside>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <div id="imageModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal__backdrop" data-close-image-modal="1"></div>
+      <div class="modal__content modal__content--image">
+        <button class="modal__close" type="button" id="closeImageModalBtn">×</button>
+        <img id="imageModalImg" src="" alt="Увеличенное фото обращения" />
+      </div>
+    </div>
+
+    <div id="reportViewerModal" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="modal__backdrop" data-close-report-modal="1"></div>
+      <div class="modal__content modal__content--report">
+        <div class="modal__toolbar">
+          <div>
+            <h3 id="reportViewerTitle">AI-отчёт</h3>
+            <div id="reportViewerMeta" class="subtle-text subtle-text--dark"></div>
+          </div>
+          <div class="button-row button-row--tight">
+            <button class="btn btn-secondary" type="button" id="printReportBtn">Печать</button>
+            <button class="btn btn-primary" type="button" id="downloadPdfBtn">Скачать PDF</button>
+            <button class="modal__close modal__close--inline" type="button" id="closeReportModalBtn">×</button>
+          </div>
+        </div>
+        <div id="reportViewerContent" class="report-viewer"></div>
+      </div>
+    </div>
+
+    <script src="script.js" defer></script>
+  </body>
+</html>

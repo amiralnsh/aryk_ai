@@ -1,0 +1,53 @@
+{
+  "origin_lat": 43.238,
+  "origin_lon": 76.945,
+  "meters_per_deg_lat": 111097.37750584517,
+  "meters_per_deg_lon": 81225.6071469868,
+  "bbox": {
+    "south": 43.15,
+    "north": 43.4,
+    "west": 76.72,
+    "east": 77.12
+  },
+  "extent_m": {
+    "x_min": -18275.76160807157,
+    "z_min": -9776.569220514482,
+    "x_max": 14214.481250723615,
+    "z_max": 17997.77515594681
+  },
+  "counts": {
+    "buildings": 260921,
+    "roads": 41393,
+    "waterways": 1286
+  },
+  "source": "kazakhstan-260113.osm.pbf",
+  "license": "© OpenStreetMap contributors, ODbL",
+  "terrain": {
+    "file": "terrain.bytes",
+    "cols": 64,
+    "rows": 64,
+    "bbox": {
+      "south": 43.15,
+      "north": 43.4,
+      "west": 76.72,
+      "east": 77.12
+    },
+    "min": 633.0,
+    "max": 2937.0,
+    "source": "Copernicus DEM GLO-90 via Open-Meteo Elevation API"
+  },
+  "terrain_outer": {
+    "file": "terrain_outer.bytes",
+    "cols": 40,
+    "rows": 40,
+    "bbox": {
+      "south": 42.95,
+      "north": 43.55,
+      "west": 76.45,
+      "east": 77.4
+    },
+    "min": 566.0,
+    "max": 4508.0,
+    "source": "Copernicus DEM GLO-90 via Open-Meteo Elevation API"
+  }
+}
